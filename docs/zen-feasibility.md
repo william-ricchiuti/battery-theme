@@ -168,3 +168,49 @@ Rough Phase 2 scope if approved:
 5. README: a Zen section covering the pref, the mod and what works.
 
 Not verified and worth doing before shipping: Linux Zen (native and Flatpak) helper paths, Windows Zen at all, headful rendering with macOS vibrancy and workspace gradients, and whether the store accepts a mod that depends on a core pref.
+
+## Phase 2: what was built (2026-12-04)
+
+Approved by the owner. The changes:
+
+- **`zen-mod/`**, a CSS-only companion mod in the store's layout (`chrome.css`, `preferences.json`, `readme.md`, `image.png`):
+  - It paints Zen's window background layer (`#zen-browser-background`, where Zen draws its workspace gradient) with `--lwt-accent-color` and hides the gradient on top of it.
+  - In compact mode, it also paints the floating sidebar (`#navigator-toolbox`).
+  - It draws the add-on's gauge image (`--lwt-additional-images`) as an 8px strip along the top of the sidebar.
+  - Every rule requires `:root[lwtheme]`, so in stock Zen (pref still `true`) it draws nothing.
+  - Settings: a checkbox **Keep Zen's own window colours**, `battery-theme.zen.keep-zen-frame`, default off. It's an opt-out, written as `@media not -moz-pref(...)`, so an unset pref means on, which also holds when the file is used as a plain `userChrome.css`. A dropdown **Battery gauge**, `battery-theme.zen.gauge`: `strip` (default), `sidebar` or `off`. The off value isn't called `none`, because Zen's settings page keeps `none` for its own empty entry and saves it as an empty pref.
+  - The dropdown is read through Zen's hidden `#theme-Battery-Theme` element, so the mod's store name must stay **Battery Theme**.
+- **Extension:** no change. The vertical-gauge question from Phase 1 is set aside: the existing horizontal gauge works as a top strip and, optionally, over the whole sidebar.
+- **`host/linux/install.sh` / `uninstall.sh`:** a Flatpak Zen (`app.zen_browser.zen`) gets its own copy of the helper, following the Flatpak Firefox pattern, and the installer says it's untested. Native Linux Zen needed no change (`~/.mozilla/native-messaging-hosts`, inferred). macOS needed no change (verified).
+- **Test harness:** `firefoxVersion()` now reads the Gecko version from `platform.ini` (Zen 1.24.3b → 160), and `isZen()` checks `application.ini`. Firefox still reads as 161.
+- **`test/e2e/zen-mod.e2e.js`** (skipped unless `FIREFOX_BIN` is Zen). It installs the mod into the throwaway profile the way Zen's own mod manager lays it out (`zen-themes.json` plus `chrome/zen-themes/<id>/`) and toggles `zen.mods.updated-value-observer` (a boolean) so that Zen's real loader builds and applies it. Results on Zen 1.24.3b: **6/6 pass**. The tests cover:
+  - frame colour and gauge strip at 15%;
+  - following charging and 82%;
+  - the sidebar gauge, the gauge turned off and the "keep Zen's colours" setting;
+  - stock Zen drawing nothing;
+  - the compact-mode floating sidebar;
+  - screenshots.
+- **`test/installers-linux-sandbox.test.js`:** a Flatpak Zen test (install, message, uninstall).
+
+Screenshots (headless 1280×800, real mod loaded by Zen; the empty tab renders see-through in a headless snapshot, so the page area shows the frame colour):
+
+| Normal, 82% | Low, 15% | Charging, 46% |
+| --- | --- | --- |
+| ![](zen/mod-normal.png) | ![](zen/mod-low.png) | ![](zen/mod-charging.png) |
+| **Whole-sidebar gauge, 34%** | **Light, 20%** | |
+| ![](zen/mod-sidebar.png) | ![](zen/mod-light.png) | |
+
+Checks run:
+
+- `node --test test/*.test.js`: 98/98 pass.
+- `npx --yes web-ext@8 lint --source-dir extension`: 0 errors, 0 warnings, 0 notices.
+- `shellcheck host/linux/*.sh`: clean.
+- Firefox 161: the vertical-tabs e2e test (the one that depends on the version check) passes, and the Zen tests skip themselves.
+
+Still not done or not verified:
+
+- **Not submitted to the Zen mod store.** That needs the owner. Submission is an issue form, and the store licence is CC BY-NC-SA 4.0 (see 2e).
+- The `userChrome.css` route the README offers until the mod is in the store is untested.
+- Headful rendering with real macOS vibrancy. Linux Zen (native and Flatpak) and Windows Zen were not run at all.
+- `extension.e2e.js` still expects Firefox's painted surfaces. Against Zen it fails as listed in section 3, and that is expected.
+- After the last test of a run, the headless Zen sometimes doesn't quit (seen once in Phase 1). The harness's kill fallback didn't catch that case.
